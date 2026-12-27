@@ -50,6 +50,25 @@ def lines_of(page):
     return result
 
 
+def crops(page):
+    """Each picture on the page without the text and lines drawn over it."""
+    boxes = [i["bbox"] for i in page.get_image_info()]
+    if not boxes:
+        return []
+    page.add_redact_annot(page.rect, fill=False)
+    page.apply_redactions(images=pymupdf.PDF_REDACT_IMAGE_NONE,
+                          graphics=pymupdf.PDF_REDACT_LINE_ART_REMOVE_IF_TOUCHED)
+    result = []
+    for box in boxes:
+        clip = pymupdf.Rect(box) & page.rect
+        if clip.is_empty:
+            result.append("")
+            continue
+        png = page.get_pixmap(clip=clip, dpi=200).tobytes("png")
+        result.append("data:image/png;base64," + base64.b64encode(png).decode())
+    return result
+
+
 @bp.get("/")
 def editor():
     return send_file(Path(__file__).with_name("ui.html"))
@@ -72,6 +91,7 @@ def open_pdf():
             "lines": lines_of(page),
             "images": [list(i["bbox"]) for i in page.get_image_info()],
         })
+        pages[-1]["crops"] = crops(page)     # keep last: it changes this copy
     return jsonify(zoom=ZOOM, pages=pages)
 
 
