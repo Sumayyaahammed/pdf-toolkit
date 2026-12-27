@@ -93,7 +93,8 @@
       </div>
     </div>
     <div id="pages" class="mode-pointer" hidden></div>
-    <div id="convert" class="panel" hidden><h2>Convert</h2><div class="cards"></div></div>
+    <div id="convert" class="panel" hidden><h2>Convert</h2>
+      <p><label>OCR language <select id="lang"><option value="eng">English</option><option value="ara">Arabic</option><option value="hin">Hindi</option><option value="mal">Malayalam</option></select></label></p><div class="cards"></div></div>
     <div id="organize" class="panel" hidden><h2>Organize and protect</h2>
       <p><input type="password" id="password" placeholder="Password (for protect / unlock)" style="padding:8px;width:280px"></p>
       <div class="cards"></div>
@@ -134,7 +135,8 @@ const TOOLS = [['pointer','Pointer','Select, move or delete things'],['edit','Ed
   ['strikeout','Strikeout','Click a line'],['stamp','Stamp','Click the page'],['image','Add Images','Choose a picture, then click the page'],
   ['rect','Shapes','Drag to draw a box'],['draw','Drawing','Drag to draw'],['erase','Eraser','Drag a box to erase content'],['comment','Comment','Click the page'],['find','Find & Replace','']];
 const CONVERT = [['pdf2word','PDF to Word','.pdf'],['pdf2excel','PDF to Excel','.pdf'],['pdf2jpg','PDF to JPG','.pdf'],
-  ['office2pdf','Word to PDF','.doc,.docx'],['office2pdf','Excel to PDF','.xls,.xlsx'],['img2pdf','JPG to PDF','.jpg,.jpeg'],['img2pdf','PNG to PDF','.png']];
+  ['office2pdf','Word to PDF','.doc,.docx'],['office2pdf','Excel to PDF','.xls,.xlsx'],['img2pdf','JPG to PDF','.jpg,.jpeg'],['img2pdf','PNG to PDF','.png'],
+  ['pdf2ppt','PDF to PowerPoint','.pdf'],['office2pdf','PowerPoint to PDF','.ppt,.pptx'],['ocr','OCR PDF (scanned)','.pdf']];
 const ORGANIZE = [['merge','Merge PDFs','.pdf'],['split','Split pages','.pdf'],['compress','Compress PDF','.pdf'],['protect','Password protect','.pdf'],['unlock','Unlock PDF','.pdf']];
 
 let doc = null, file = null, state = null, past = [], future = [], mode = 'pointer', zoom = 1.25, selected = null, pending = null, dirty = false;
@@ -541,7 +543,7 @@ function cards(panel, list){
 }
 async function runTool(tool, files, password){
   toast('Working...', true);
-  const form = new FormData(); form.append('tool', tool); form.append('password', password);
+  const form = new FormData(); form.append('tool', tool); form.append('password', password); form.append('lang', $('#lang').value);
   files.forEach(f => form.append('files', f));
   const res = await fetch('/run', {method:'POST', body:form});
   if (!res.ok) return toast(await res.text());

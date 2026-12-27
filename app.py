@@ -48,6 +48,8 @@ TOOLS = {
     "pdf2jpg":    (lambda f, o, p: zipped(t.pdf_to_jpg, f[0], o), "images.zip"),
     "img2pdf":    (lambda f, o, p: t.images_to_pdf(f, o), "images.pdf"),
     "office2pdf": (lambda f, o, p: t.office_to_pdf(f[0], o), "converted.pdf"),
+    "pdf2ppt":    (lambda f, o, p: t.pdf_to_ppt(f[0], o), "converted.pptx"),
+    "ocr":        (lambda f, o, p: t.ocr(f[0], o, request.form.get("lang", "eng")), "searchable.pdf"),
 }
 
 
@@ -66,7 +68,8 @@ def run():
             data = BytesIO(out.read_bytes())
         except Exception as e:
             app.logger.exception("Tool failed")
-            return f"Failed: {type(e).__name__}. See the terminal for details.", 400
+            reason = str(e) if type(e) is RuntimeError else type(e).__name__
+            return f"Failed: {reason}. See the terminal for details.", 400
     return send_file(data, as_attachment=True, download_name=name)
 
 

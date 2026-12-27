@@ -4,3 +4,4 @@ pdf2docx
 pdfplumber
 openpyxl
 pillow
+python-pptx

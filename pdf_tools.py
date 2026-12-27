@@ -1,8 +1,10 @@
 import re
+import shutil
 import subprocess
 from datetime import datetime
 from io import BytesIO
 from pathlib import Path
+from tempfile import TemporaryDirectory
 
 import pdfplumber
 import pymupdf
@@ -11,6 +13,9 @@ from openpyxl.styles import Alignment, Border, Font, PatternFill, Side
 from openpyxl.utils import get_column_letter
 from pdf2docx import Converter
 from PIL import Image
+from pptx import Presentation
+from pptx.dml.color import RGBColor
+from pptx.util import Pt
 
 
 # ---------- Pages ----------
@@ -285,7 +290,87 @@ def images_to_pdf(files, out):         # JPG and PNG
         pages.append(Image.alpha_composite(white, img).convert("RGB"))
     pages[0].save(out, "PDF", save_all=True, append_images=pages[1:])
 
-def office_to_pdf(src, out):           # Word / Excel, needs LibreOffice
+def ocr(src, out, language="eng"):     # scanned pages become searchable
+    program = shutil.which("tesseract") or r"C:\Program Files\Tesseract-OCR\tesseract.exe"
+    if not Path(program).exists():
+        raise RuntimeError("Tesseract OCR is not installed.")
+    if language not in ("eng", "ara", "hin", "mal"):
+        raise RuntimeError("Unknown OCR language.")
+    with pymupdf.open(src) as doc, TemporaryDirectory() as tmp:
+        result = pymupdf.open()
+        for i, page in enumerate(doc):
+            if page.rotation:
+                page.remove_rotation()
+            result.insert_pdf(doc, from_page=i, to_page=i)
+            if page.get_text().strip():          # already has text: nothing to do
+                continue
+            image, base = Path(tmp) / f"{i}.png", Path(tmp) / f"{i}"
+            # grey reads better than colour; the page you get back keeps its colours
+            page.get_pixmap(dpi=300, colorspace=pymupdf.csGRAY).save(str(image))
+            done = subprocess.run([program, str(image), str(base), "-l", language,
+                                   "--dpi", "300", "-c", "textonly_pdf=1", "pdf"],
+                                  capture_output=True)
+            if done.returncode:
+                raise RuntimeError(f"OCR failed. Is the '{language}' language installed?")
+            with pymupdf.open(f"{base}.pdf") as words:   # invisible text layer
+                result[-1].show_pdf_page(result[-1].rect, words, 0)
+        result.save(out, garbage=3, deflate=True)
+
+def pdf_to_ppt(src, out):
+    """One slide per page: the page artwork as a picture, its text as text boxes."""
+    deck = Presentation()
+    with pymupdf.open(src) as doc:
+        for page in doc:
+            if page.rotation:
+                page.remove_rotation()
+        width, height = doc[0].rect.width, doc[0].rect.height
+        deck.slide_width, deck.slide_height = Pt(width), Pt(height)
+        for page in doc:
+            lines = []
+            for block in page.get_text("dict")["blocks"]:
+                for line in block.get("lines", []):
+                    spans = [s for s in line["spans"] if s.get("alpha", 255)]
+                    if line["dir"] == (1.0, 0.0) and any(s["text"].strip() for s in spans):
+                        lines.append(spans)
+            for spans in lines:                  # take the text off the picture
+                for s in spans:
+                    x0, y0, x1, y1 = s["bbox"]
+                    trim = (y1 - y0) * 0.25
+                    page.add_redact_annot((x0, y0 + trim, x1, y1 - trim), fill=False)
+            if lines:
+                page.apply_redactions(images=pymupdf.PDF_REDACT_IMAGE_NONE,
+                                      graphics=pymupdf.PDF_REDACT_LINE_ART_NONE)
+
+            scale = min(width / page.rect.width, height / page.rect.height)
+            left = (width - page.rect.width * scale) / 2
+            top = (height - page.rect.height * scale) / 2
+            slide = deck.slides.add_slide(deck.slide_layouts[6])     # blank
+            slide.shapes.add_picture(
+                BytesIO(page.get_pixmap(dpi=150).tobytes("png")),
+                Pt(left), Pt(top), Pt(page.rect.width * scale), Pt(page.rect.height * scale))
+            for spans in lines:
+                x0 = min(s["bbox"][0] for s in spans)
+                y0 = min(s["bbox"][1] for s in spans)
+                x1 = max(s["bbox"][2] for s in spans)
+                y1 = max(s["bbox"][3] for s in spans)
+                frame = slide.shapes.add_textbox(
+                    Pt(left + x0 * scale), Pt(top + y0 * scale),
+                    Pt((x1 - x0) * scale), Pt((y1 - y0) * scale)).text_frame
+                frame.word_wrap = False
+                frame.margin_left = frame.margin_right = 0
+                frame.margin_top = frame.margin_bottom = 0
+                for s in spans:
+                    run = frame.paragraphs[0].add_run()
+                    run.text = s["text"]
+                    name = s["font"].split("+")[-1].split("-")[0].split(",")[0]
+                    run.font.name = re.sub(r"(?<=[a-z])(?=[A-Z])", " ", name)
+                    run.font.size = Pt(max(1, round(s["size"] * scale, 1)))
+                    run.font.bold = bool(s["flags"] & 16) or "Bold" in s["font"]
+                    run.font.italic = bool(s["flags"] & 2)
+                    run.font.color.rgb = RGBColor.from_string(f"{s['color']:06X}")
+    deck.save(out)
+
+def office_to_pdf(src, out):           # Word / Excel / PowerPoint, needs LibreOffice
     out = Path(out)
     subprocess.run(["soffice", "--headless", "--convert-to", "pdf",
                     "--outdir", str(out.parent), str(src)], check=True)
