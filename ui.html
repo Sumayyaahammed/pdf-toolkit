@@ -1,0 +1,474 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>PDF Toolkit</title>
+<style>
+  :root{--brand:#4f46e5;--dark:#1e1b4b;--line:#e5e7eb;--soft:#f3f4f8}
+  *{box-sizing:border-box}
+  body{margin:0;height:100vh;display:flex;flex-direction:column;font:14px "Segoe UI",Arial,sans-serif;color:#1f2937;background:#fff}
+  button{font:inherit;cursor:pointer;border:0;background:none;color:inherit}
+  input[type=file]{display:none}
+  [hidden]{display:none!important}
+  header{display:flex;align-items:center;gap:10px;padding:10px 24px;border-bottom:1px solid var(--line)}
+  .logo{font-size:24px;font-weight:800;color:var(--dark);margin-right:auto;cursor:pointer}
+  .logo b{background:var(--brand);color:#fff;border-radius:8px;padding:0 8px;margin-right:8px}
+  .icon{font-size:22px;padding:4px 10px;border-radius:8px}
+  .icon:hover{background:var(--soft)} .icon:disabled{opacity:.3}
+  .primary{background:linear-gradient(90deg,#4f46e5,#7c3aed);color:#fff;border-radius:30px;padding:12px 28px;font-weight:700}
+  #ribbon{display:flex;justify-content:center;flex-wrap:wrap;gap:1px;padding:6px 2px;border-bottom:1px solid var(--line)}
+  .tool{display:flex;flex-direction:column;align-items:center;gap:4px;min-width:62px;padding:8px 5px;border-radius:8px;font-size:12.5px}
+  .tool:hover{background:var(--soft)} .tool.on{background:var(--dark);color:#fff}
+  svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+  #options{display:flex;justify-content:center;gap:14px;align-items:center;padding:4px;border-bottom:1px solid var(--line);font-size:13px}
+  main{flex:1;display:flex;min-height:0}
+  nav{width:100px;padding:10px 8px;border-right:1px solid var(--line);display:flex;flex-direction:column;gap:8px}
+  nav .tool{padding:14px 4px}
+  section{flex:1;overflow:auto;background:var(--soft)}
+  #thumbs{width:170px;overflow:auto;border-left:1px solid var(--line);padding:10px;text-align:center}
+  .thumb{margin-bottom:14px} .thumb img{max-width:120px;max-height:150px;border:2px solid var(--line);cursor:pointer;transition:.2s}
+  .thumb img:hover{border-color:var(--brand)} .thumb button{padding:2px 5px;border-radius:4px} .thumb button:hover{background:var(--soft)}
+  #home{display:flex;gap:60px;align-items:center;justify-content:center;flex-wrap:wrap;padding:40px;min-height:100%;background:#fff}
+  #home h1{font-size:52px;line-height:1.1;margin:0 0 16px;max-width:520px}
+  #home li{margin:10px 0;color:var(--brand);font-size:17px}
+  #drop{width:440px;padding:60px 30px;text-align:center;border:2px dashed var(--brand);border-radius:28px;box-shadow:0 10px 50px #4f46e522}
+  #drop.over{background:#eef2ff}
+  .cards{display:grid;grid-template-columns:repeat(auto-fill,minmax(210px,1fr));gap:16px;padding:30px;max-width:960px;margin:auto}
+  .card{background:#fff;border:1px solid var(--line);border-radius:14px;padding:22px;text-align:left}
+  .card:hover{border-color:var(--brand);box-shadow:0 6px 20px #4f46e522} .card b{display:block;font-size:16px;margin-bottom:6px}
+  .panel h2{text-align:center;margin:30px 0 0}
+  .panel p{text-align:center}
+  #pages{padding:20px}
+  .page{position:relative;margin:0 auto 24px;background:#fff;box-shadow:0 2px 10px #0002}
+  .page>img{display:block;width:100%;height:100%;user-select:none}
+  .page>*{position:absolute}
+  .page>img,.page>svg.ink{left:0;top:0}
+  .page>svg.ink{position:absolute;width:100%;height:100%;pointer-events:none;z-index:4;stroke-width:1.5}
+  .line{white-space:pre;color:transparent;z-index:3;outline:none;line-height:1.15}
+  .line.changed,.line:focus{background:#fff;color:var(--c)}
+  .mode-edit .line:hover,.line:focus{outline:2px solid #0d9488}
+  .line.highlight{box-shadow:inset 0 0 0 99px #ffe60066}
+  .line.underline{border-bottom:2px solid #16a34a}
+  .line.strikeout{text-decoration:line-through red 2px}
+  .img{z-index:2;cursor:pointer} .img.gone{background:#fff;outline:1px dashed red}
+  .img img,.item img{width:100%;height:100%;pointer-events:none;display:block}
+  .item{z-index:5;cursor:move;outline:1px dashed transparent}
+  .item:hover{outline-color:var(--brand)}
+  .item.image,.item.rect,.item.redact,.item.erase,.item.stamp{resize:both;overflow:hidden}
+  .item.text{white-space:pre;cursor:text;min-width:30px;line-height:1;font-family:Arial,sans-serif}
+  .item.rect{border:2px solid} .item.redact{background:#000} .item.erase{background:#fff;border:1px dashed #999}
+  .item.stamp{border:2px solid;font-weight:700;display:flex;align-items:center;justify-content:center;white-space:nowrap}
+  .item.comment{background:#ffe600;border-radius:4px;padding:2px 6px}
+  .sel{outline:3px solid #f59e0b!important}
+  #toast{position:fixed;bottom:20px;left:50%;transform:translateX(-50%);background:var(--dark);color:#fff;padding:10px 18px;border-radius:8px;z-index:50}
+  dialog{border:0;border-radius:14px;box-shadow:0 10px 40px #0005;text-align:center} dialog canvas{border:1px dashed #999;touch-action:none;display:block;margin:10px 0}
+  dialog button{border:1px solid var(--line);border-radius:8px;padding:6px 16px}
+</style>
+
+<header>
+  <div class="logo" id="logo"><b>✓</b>PDF Toolkit</div>
+  <button class="icon" id="undo" title="Undo" disabled>↶</button>
+  <button class="icon" id="redo" title="Redo" disabled>↷</button>
+  <button class="icon" id="zoomout" title="Zoom out">−</button>
+  <button class="icon" id="zoomin" title="Zoom in">+</button>
+  <button class="icon" id="full" title="Full screen">⛶</button>
+  <button class="primary" id="save" hidden>✓ SAVE PDF</button>
+</header>
+<div id="ribbon" hidden></div>
+<div id="options" hidden>
+  <label>Colour <input type="color" id="color" value="#1d4ed8"></label>
+  <label>Text size <input type="number" id="size" value="12" min="6" max="72" style="width:60px"></label>
+  <span id="hint"></span>
+</div>
+<main>
+  <nav id="nav"></nav>
+  <section id="view">
+    <div id="home">
+      <div>
+        <h1>Edit your PDF documents on your own computer</h1>
+        <ul><li>Edit existing text and images</li><li>Sign, stamp, highlight and redact</li><li>Convert, merge, split and protect</li></ul>
+      </div>
+      <div id="drop">
+        <h2>Upload your file</h2><p>Drop a PDF file here</p><p>or</p>
+        <button class="primary" id="pick">UPLOAD PDF TO EDIT</button>
+      </div>
+    </div>
+    <div id="pages" class="mode-pointer" hidden></div>
+    <div id="convert" class="panel" hidden><h2>Convert</h2><div class="cards"></div></div>
+    <div id="organize" class="panel" hidden><h2>Organize and protect</h2>
+      <p><input type="password" id="password" placeholder="Password (for protect / unlock)" style="padding:8px;width:280px"></p>
+      <div class="cards"></div>
+    </div>
+  </section>
+  <aside id="thumbs" hidden></aside>
+</main>
+<div id="toast" hidden></div>
+<input type="file" id="open" accept=".pdf">
+<input type="file" id="pic" accept="image/png,image/jpeg">
+<input type="file" id="toolfiles">
+<dialog id="sign">
+  <b>Draw your signature</b><canvas width="400" height="150"></canvas>
+  <button id="signok">Use it</button> <button id="signclear">Clear</button> <button id="signupload">Upload image</button> <button id="signcancel">Cancel</button>
+</dialog>
+
+<script>
+const $ = s => document.querySelector(s);
+const ICONS = {
+  pointer:'M5 3l6 16 2-7 7-2z', edit:'M4 6V4h16v2M12 4v16M9 20h6', text:'M6 3h9l4 4v14H6zM12 10v7M9 13.500h7',
+  redact:'M5 5h14v14H5zM8 9h8M8 12h8M8 15h8', highlight:'M4 20h9M7 14l8-9 4 4-8 8H8z', underline:'M7 4v7a5 5 0 0010 0V4M5 20h14',
+  strikeout:'M16 6c-2-3-9-2-8 2M8 17c2 3 9 2 8-3M4 12h16', stamp:'M9 4h6l-1 8h4v4H6v-4h4zM5 20h14', image:'M4 5h16v14H4zM4 16l5-5 5 5 2-2 4 4M15 9h.1',
+  rect:'M5 5h14v14H5z', draw:'M4 20l1-4L16 5l3 3L8 19zM14 7l3 3', erase:'M8 19l-4-4 10-10 6 6-8 8zM8 19h12', find:'M10 4a6 6 0 100 12 6 6 0 000-12zM15 15l5 5',
+  comment:'M4 5h16v11H11l-5 4v-4H4z', undo:'M9 6L4 11l5 5M4 11h10a6 6 0 010 12', redo:'M15 6l5 5-5 5M20 11H10a6 6 0 000 12', trash:'M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13M10 11v5M14 11v5', convert:'M5 9a7 7 0 0112-3l2 2M19 4v4h-4M19 15a7 7 0 01-12 3l-2-2M5 20v-4h4',
+  organize:'M4 4h6v6H4zM14 4h6v6h-6zM4 14h6v6H4zM14 14h6v6h-6z', sign:'M3 17c4-12 7-12 6-4s4 4 6 0 1 6 6 2M3 21h18'
+};
+const TOOLS = [['pointer','Pointer','Select, move or delete things'],['edit','Edit Text','Click a line and type'],['text','Add Text','Click the page'],
+  ['redact','Redact','Drag a box: content is permanently removed on save'],['highlight','Highlight','Click a line'],['underline','Underline','Click a line'],
+  ['strikeout','Strikeout','Click a line'],['stamp','Stamp','Click the page'],['image','Add Images','Choose a picture, then click the page'],
+  ['rect','Shapes','Drag to draw a box'],['draw','Drawing','Drag to draw'],['erase','Eraser','Drag a box to erase content'],['comment','Comment','Click the page'],['find','Find & Replace','']];
+const CONVERT = [['pdf2word','PDF to Word','.pdf'],['pdf2excel','PDF to Excel','.pdf'],['pdf2jpg','PDF to JPG','.pdf'],
+  ['office2pdf','Word to PDF','.doc,.docx'],['office2pdf','Excel to PDF','.xls,.xlsx'],['img2pdf','JPG to PDF','.jpg,.jpeg'],['img2pdf','PNG to PDF','.png']];
+const ORGANIZE = [['merge','Merge PDFs','.pdf'],['split','Split pages','.pdf'],['compress','Compress PDF','.pdf'],['protect','Password protect','.pdf'],['unlock','Unlock PDF','.pdf']];
+
+let doc = null, file = null, state = null, past = [], future = [], mode = 'pointer', zoom = 1.25, selected = null, pending = null, dirty = false;
+
+function toast(t, keep){ const b = $('#toast'); b.textContent = t; b.hidden = false; clearTimeout(toast.t); if (!keep) toast.t = setTimeout(() => b.hidden = true, 3500); }
+function el(tag, cls, parent){ const e = document.createElement(tag); if (cls) e.className = cls; if (parent) parent.appendChild(e); return e; }
+function button(parent, cls, icon, label, fn){
+  const b = el('button', cls, parent);
+  if (icon) b.innerHTML = `<svg viewBox="0 0 24 24"><path d="${ICONS[icon]}"/></svg>`;
+  el('span', '', b).textContent = label; b.onclick = fn; return b;
+}
+
+// ---- history ----
+const snap = () => JSON.stringify(state);
+function change(fn){ past.push(snap()); future = []; selected = null; fn(); dirty = true; render(); }
+function travel(from, to){ if (!from.length) return; to.push(snap()); state = JSON.parse(from.pop()); dirty = true; selected = null; render(); }
+$('#undo').onclick = () => travel(past, future);
+$('#redo').onclick = () => travel(future, past);
+
+// ---- layout ----
+function show(name){
+  const editing = name === 'edit' && doc;
+  $('#home').hidden = !(name === 'edit' && !doc);
+  $('#pages').hidden = !editing;
+  for (const id of ['convert','organize']) $('#'+id).hidden = name !== id;
+  for (const id of ['ribbon','options','thumbs','save']) $('#'+id).hidden = !editing;
+  document.querySelectorAll('nav .tool').forEach(b => b.classList.toggle('on', b.dataset.view === name));
+}
+for (const [id, label] of [['edit','Edit'],['convert','Convert'],['organize','Organize'],['sign','Sign']]){
+  const b = button($('#nav'), 'tool', id, label, () => {
+    if (id !== 'sign') return show(id);
+    if (!doc) return toast('Open a PDF first.');
+    show('edit'); $('#sign').showModal();
+  });
+  b.dataset.view = id;
+}
+TOOLS.forEach(([id, label]) => button($('#ribbon'), 'tool', id, label, () => setMode(id)).dataset.mode = id);
+button($('#ribbon'), 'tool', 'undo', 'Undo', () => travel(past, future)).title = 'Ctrl+Z';
+button($('#ribbon'), 'tool', 'redo', 'Redo', () => travel(future, past)).title = 'Ctrl+Y';
+button($('#ribbon'), 'tool', 'trash', 'Delete', () => selected ? remove() : toast('First click the text, image or item to delete.')).title = 'Delete key';
+function setMode(m){
+  if (m === 'find') return findReplace();
+  mode = m; pending = null;
+  document.querySelectorAll('#ribbon .tool').forEach(b => b.classList.toggle('on', b.dataset.mode === m));
+  $('#pages').className = 'mode-' + m; $('#hint').textContent = TOOLS.find(t => t[0] === m)[2];
+  document.querySelectorAll('.line').forEach(l => l.contentEditable = m === 'edit');
+  if (m === 'image') $('#pic').click();
+}
+$('#logo').onclick = () => show('edit');
+$('#full').onclick = () => document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen();
+$('#zoomin').onclick = () => { zoom = Math.min(2, zoom + .25); if (doc) render(); };
+$('#zoomout').onclick = () => { zoom = Math.max(.5, zoom - .25); if (doc) render(); };
+
+// ---- open ----
+$('#pick').onclick = () => $('#open').click();
+$('#open').onchange = ev => { const f = ev.target.files[0]; ev.target.value = ''; if (f) openPdf(f); };
+$('#drop').ondragover = e => { e.preventDefault(); $('#drop').classList.add('over'); };
+$('#drop').ondragleave = () => $('#drop').classList.remove('over');
+$('#drop').ondrop = e => { e.preventDefault(); $('#drop').classList.remove('over'); openPdf(e.dataTransfer.files[0]); };
+async function openPdf(f){
+  toast('Opening...', true);
+  const form = new FormData(); form.append('pdf', f);
+  const res = await fetch('/editor/open', {method:'POST', body:form});
+  if (!res.ok) return toast(await res.text());
+  doc = await res.json(); file = f; past = []; future = []; dirty = false; selected = null;
+  state = {order: doc.pages.map((_, i) => i), pages: doc.pages.map(() => ({rotate:0, text:{}, marks:{}, images:{}, added:[]}))};
+  show('edit'); render(); setMode('edit');
+  $('#toast').hidden = true;
+  if (!doc.pages.some(p => p.lines.length)) toast('No editable text. This may be a scanned PDF.');
+}
+// a "new file" button appears on the editor through the logo row
+const openAnother = el('button', 'icon'); openAnother.textContent = '📂'; openAnother.title = 'Open another PDF';
+openAnother.onclick = () => (!dirty || confirm('Discard unsaved changes?')) && $('#open').click();
+$('#undo').before(openAnother);
+
+// ---- drawing the pages ----
+function render(){
+  const view = $('#view'), top = view.scrollTop;
+  $('#pages').innerHTML = ''; $('#thumbs').innerHTML = '';
+  state.order.forEach((n, position) => { drawPage(n); drawThumb(n, position); });
+  view.scrollTop = top;
+  $('#undo').disabled = !past.length; $('#redo').disabled = !future.length;
+}
+function drawThumb(n, position){
+  const t = el('div', 'thumb', $('#thumbs')), img = el('img', '', t), s = state.pages[n];
+  img.src = 'data:image/png;base64,' + doc.pages[n].png; img.style.transform = `rotate(${s.rotate}deg)`;
+  img.onclick = () => $('#page'+n).scrollIntoView({behavior:'smooth'});
+  el('div', '', t).textContent = position + 1;
+  const act = (label, title, fn) => { const b = el('button', '', t); b.textContent = label; b.title = title; b.onclick = () => change(fn); };
+  const swap = to => { if (to >= 0 && to < state.order.length) [state.order[position], state.order[to]] = [state.order[to], state.order[position]]; };
+  act('↑', 'Move up', () => swap(position - 1));
+  act('↓', 'Move down', () => swap(position + 1));
+  act('⟳', 'Rotate (applied on save)', () => s.rotate = (s.rotate + 90) % 360);
+  act('🗑', 'Delete page', () => state.order.length > 1 ? state.order.splice(position, 1) : toast('A PDF needs at least one page.'));
+}
+function place(e, x, y, w, h){
+  e.style.left = x*zoom+'px'; e.style.top = y*zoom+'px';
+  if (w !== undefined){ e.style.width = w*zoom+'px'; e.style.height = h*zoom+'px'; }
+}
+function drawPage(n){
+  const p = doc.pages[n], s = state.pages[n];
+  const page = el('div', 'page', $('#pages')); page.id = 'page'+n;
+  page.style.width = p.width*zoom+'px'; page.style.height = p.height*zoom+'px';
+  el('img', '', page).src = 'data:image/png;base64,' + p.png;
+
+  p.images.forEach((b, i) => {
+    const d = el('div', 'img', page); d.dataset.image = i;
+    place(d, b[0], b[1], b[2]-b[0], b[3]-b[1]);
+    if (i in s.images){
+      d.style.background = '#fff';
+      if (s.images[i]) el('img', '', d).src = s.images[i]; else d.classList.add('gone');
+    }
+    d.onclick = () => { if (mode === 'pointer' || mode === 'edit') select(d, {n, image:i}); };
+  });
+
+  p.lines.forEach((l, i) => {
+    const d = el('div', 'line', page); d.textContent = s.text[i] ?? l.text;
+    if (i in s.text) d.classList.add('changed');
+    for (const style of ['highlight','underline','strikeout']) if (s.marks[i+':'+style]) d.classList.add(style);
+    place(d, l.bbox[0], l.bbox[1]);
+    d.style.minWidth = (l.bbox[2]-l.bbox[0])*zoom+'px'; d.style.height = (l.bbox[3]-l.bbox[1])*zoom+'px';
+    d.style.fontSize = l.size*zoom+'px';
+    d.style.fontFamily = {sans:'Arial,sans-serif', serif:'"Times New Roman",serif', mono:'"Courier New",monospace'}[l.family];
+    d.style.fontWeight = l.style & 1 ? 'bold' : 'normal'; d.style.fontStyle = l.style & 2 ? 'italic' : 'normal';
+    d.style.setProperty('--c', '#' + l.color.toString(16).padStart(6, '0'));
+    d.contentEditable = mode === 'edit';
+    d.onfocus = () => select(d, {n, line:i});
+    d.onkeydown = e => { if (e.key === 'Enter'){ e.preventDefault(); d.blur(); } };
+    // typing is recorded when you leave the line, without redrawing the page
+    d.onblur = () => {
+      const value = d.textContent.replace(/\u00a0/g, ' ');
+      if (value === (s.text[i] ?? l.text) || !d.isConnected) return;
+      past.push(snap()); future = []; dirty = true;
+      const now = state.pages[n];
+      if (value === l.text) delete now.text[i]; else now.text[i] = value;
+      d.classList.toggle('changed', value !== l.text); $('#undo').disabled = false; $('#redo').disabled = true;
+    };
+    d.onclick = () => {
+      if (mode === 'pointer') return select(d, {n, line:i});
+      if (['highlight','underline','strikeout'].includes(mode))
+        change(() => { const m = state.pages[n].marks, k = i+':'+mode; if (m[k]) delete m[k]; else m[k] = 1; });
+    };
+  });
+
+  const ink = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+  ink.setAttribute('class', 'ink'); ink.setAttribute('viewBox', `0 0 ${p.width} ${p.height}`); page.appendChild(ink);
+  s.added.forEach((item, k) => drawItem(page, ink, n, item, k));
+  page.onpointerdown = e => pageDown(e, page, ink, n);
+}
+function polyline(ink, points, color){
+  const line = document.createElementNS('http://www.w3.org/2000/svg', 'polyline');
+  line.setAttribute('points', points.join(' ')); line.style.stroke = color; line.style.fill = 'none'; ink.appendChild(line); return line;
+}
+function drawItem(page, ink, n, item, k){
+  if (item.type === 'draw'){
+    const line = polyline(ink, item.points, item.color);
+    line.style.pointerEvents = 'stroke'; line.style.cursor = 'pointer';
+    line.onclick = () => { if (mode === 'pointer') select(line, {n, k}); };
+    return;
+  }
+  const d = el('div', 'item ' + item.type, page); place(d, item.x, item.y, item.w, item.h);
+  d.style.color = d.style.borderColor = item.color;
+  if (item.type === 'image') el('img', '', d).src = item.data;
+  if (item.type === 'stamp'){ d.textContent = item.value; d.style.fontSize = item.h*.55*zoom+'px'; }
+  if (item.type === 'comment'){ d.textContent = 'Note'; d.title = item.value; d.style.color = '#000'; }
+  if (item.type === 'text'){
+    d.textContent = item.value; d.style.fontSize = item.size*zoom+'px'; d.contentEditable = true;
+    d.onblur = () => {
+      const value = d.textContent.replace(/\u00a0/g, ' ');
+      if (value === item.value || !d.isConnected) return;
+      past.push(snap()); future = []; dirty = true; state.pages[n].added[k].value = item.value = value;
+    };
+  }
+  d.onpointerdown = e => {
+    if (mode !== 'pointer' && mode !== 'edit') return;
+    e.stopPropagation(); select(d, {n, k});
+    const box = d.getBoundingClientRect();
+    const resizing = d.classList.contains('text') || d.classList.contains('comment') ? false : e.clientX > box.right-18 && e.clientY > box.bottom-18;
+    if (item.type === 'text' && document.activeElement === d) return;
+    const sx = e.clientX - d.offsetLeft, sy = e.clientY - d.offsetTop;
+    const move = m => { if (!resizing){ d.style.left = m.clientX - sx + 'px'; d.style.top = m.clientY - sy + 'px'; } };
+    addEventListener('pointermove', move);
+    addEventListener('pointerup', () => {
+      removeEventListener('pointermove', move);
+      const now = {x:d.offsetLeft/zoom, y:d.offsetTop/zoom};
+      if (resizing){ now.w = d.offsetWidth/zoom; now.h = d.offsetHeight/zoom; }
+      if (Object.keys(now).some(key => Math.abs(now[key] - item[key]) > 1)){
+        past.push(snap()); future = []; dirty = true; Object.assign(state.pages[n].added[k], now); Object.assign(item, now);
+        $('#undo').disabled = false;
+      }
+    }, {once:true});
+  };
+}
+
+// ---- selecting and adding ----
+function select(e, info){
+  document.querySelectorAll('.sel').forEach(x => x.classList.remove('sel'));
+  e.classList.add('sel'); selected = info;
+  if ('image' in info) $('#hint').innerHTML = 'Image selected: <button id="rep">Replace</button> | <button id="rm">Delete</button>';
+  else $('#hint').innerHTML = ('line' in info ? 'Text line selected: ' : 'Selected: ') + '<button id="rm">Delete</button>';
+  $('#rm').onclick = remove;
+  if ($('#rep')) $('#rep').onclick = () => { pending = {replace: info}; $('#pic').click(); };
+}
+function remove(){
+  if (!selected) return;
+  const {n, image, line, k} = selected;
+  document.activeElement.blur();
+  change(() => {
+    if (line !== undefined) state.pages[n].text[line] = '';
+    else if (image !== undefined) state.pages[n].images[image] = null;
+    else state.pages[n].added.splice(k, 1);
+  });
+}
+addEventListener('keydown', e => {
+  const typing = document.activeElement.isContentEditable || document.activeElement.tagName === 'INPUT';
+  if (typing) return;                       // the browser handles undo while typing
+  if (e.key === 'Delete') remove();
+  const key = e.key.toLowerCase();
+  if (e.ctrlKey && key === 'z'){ e.preventDefault(); travel(past, future); }
+  if (e.ctrlKey && key === 'y'){ e.preventDefault(); travel(future, past); }
+});
+function add(n, item){ change(() => state.pages[n].added.push({color:$('#color').value, ...item})); }
+function pageDown(e, page, ink, n){
+  const r = page.getBoundingClientRect();
+  const at = ev => [(ev.clientX - r.left)/zoom, (ev.clientY - r.top)/zoom];
+  const [x, y] = at(e);
+  if (pending?.data){ const d = pending; pending = null; add(n, {type:'image', x, y, w:150, h:150*d.ratio, data:d.data}); setMode('pointer'); }
+  else if (mode === 'text'){
+    e.preventDefault(); add(n, {type:'text', x, y, value:'', size:+$('#size').value}); setMode('edit');
+    $('#page'+n).querySelector('.item.text:last-of-type').focus();
+  } else if (mode === 'stamp'){
+    e.preventDefault(); const value = prompt('Stamp text:', 'APPROVED');
+    if (value) add(n, {type:'stamp', x, y, w:value.length*13+20, h:30, value});
+    setMode('pointer');
+  } else if (mode === 'comment'){
+    e.preventDefault(); const value = prompt('Comment:'); if (value) add(n, {type:'comment', x, y, value}); setMode('pointer');
+  } else if (['rect','redact','erase','draw'].includes(mode)){
+    e.preventDefault();
+    const points = [[x, y]], color = $('#color').value;
+    let preview = mode === 'draw' ? polyline(ink, points, color) : el('div', 'item ' + mode, page);
+    preview.style.borderColor = color;
+    const move = ev => {
+      const [a, b] = at(ev);
+      if (mode === 'draw'){ points.push([a, b]); preview.setAttribute('points', points.join(' ')); }
+      else place(preview, Math.min(x,a), Math.min(y,b), Math.abs(a-x), Math.abs(b-y));
+    };
+    addEventListener('pointermove', move);
+    addEventListener('pointerup', ev => {
+      removeEventListener('pointermove', move);
+      const [a, b] = at(ev);
+      if (mode === 'draw'){ if (points.length > 1) add(n, {type:'draw', x:0, y:0, points}); else preview.remove(); }
+      else if (Math.abs(a-x) > 3 && Math.abs(b-y) > 3) add(n, {type:mode, x:Math.min(x,a), y:Math.min(y,b), w:Math.abs(a-x), h:Math.abs(b-y)});
+      else preview.remove();
+    }, {once:true});
+  }
+}
+function usePicture(data){
+  const img = new Image();
+  img.onload = () => {
+    if (pending?.replace){ const {n, image} = pending.replace; pending = null; change(() => state.pages[n].images[image] = data); }
+    else { pending = {data, ratio: img.naturalHeight / img.naturalWidth}; toast('Click on the page to place it.'); }
+  };
+  img.src = data;
+}
+$('#pic').onchange = ev => {
+  const f = ev.target.files[0]; ev.target.value = '';
+  if (!f) return;
+  const reader = new FileReader(); reader.onload = () => usePicture(reader.result); reader.readAsDataURL(f);
+};
+function findReplace(){
+  const find = prompt('Find (capital letters matter):'); if (!find) return;
+  const replacement = prompt('Replace with:'); if (replacement === null) return;
+  let count = 0;
+  const before = snap();
+  for (const n of state.order) doc.pages[n].lines.forEach((l, i) => {
+    const now = state.pages[n].text[i] ?? l.text;
+    if (now.includes(find)){ count += now.split(find).length - 1; state.pages[n].text[i] = now.split(find).join(replacement); }
+  });
+  if (count){ past.push(before); future = []; dirty = true; render(); }
+  toast(count ? `Replaced ${count} time(s).` : 'Text not found.');
+}
+
+// ---- signature pad ----
+const canvas = $('#sign canvas'), pen = canvas.getContext('2d');
+let inked = false;
+canvas.onpointerdown = e => {
+  const r = canvas.getBoundingClientRect(); pen.lineWidth = 2.5; pen.lineCap = 'round'; pen.strokeStyle = '#0b1f66';
+  pen.beginPath(); pen.moveTo(e.clientX-r.left, e.clientY-r.top); canvas.setPointerCapture(e.pointerId);
+  canvas.onpointermove = m => { pen.lineTo(m.clientX-r.left, m.clientY-r.top); pen.stroke(); inked = true; };
+};
+canvas.onpointerup = () => canvas.onpointermove = null;
+const clearPad = () => { pen.clearRect(0, 0, 400, 150); inked = false; };
+$('#signclear').onclick = clearPad;
+$('#signcancel').onclick = () => $('#sign').close();
+$('#signok').onclick = () => { if (!inked) return; setMode('pointer'); usePicture(canvas.toDataURL('image/png')); clearPad(); $('#sign').close(); };
+$('#signupload').onclick = () => { $('#sign').close(); setMode('image'); };
+
+// ---- save ----
+$('#save').onclick = async () => {
+  document.activeElement.blur();
+  const ops = {order: state.order, pages:{}};
+  for (const n of state.order){
+    const s = state.pages[n];
+    ops.pages[n] = {
+      rotate: s.rotate, added: s.added.filter(a => !['text','stamp'].includes(a.type) || a.value.trim()),
+      text: Object.entries(s.text).map(([line, value]) => ({line:+line, value})),
+      images: Object.entries(s.images).map(([image, data]) => ({image:+image, data})),
+      marks: Object.keys(s.marks).map(k => ({line:+k.split(':')[0], style:k.split(':')[1]}))
+    };
+  }
+  toast('Saving...', true);
+  const form = new FormData();
+  form.append('pdf', file); form.append('ops', new Blob([JSON.stringify(ops)]), 'ops.json');
+  const res = await fetch('/editor/save', {method:'POST', body:form});
+  if (!res.ok) return toast(res.status === 400 ? await res.text() : 'Save failed. See the terminal.');
+  download(await res.blob(), file.name.replace(/\.pdf$/i, '') + '-edited.pdf');
+  dirty = false; toast('Saved to your Downloads folder.');
+};
+function download(blob, name){ const a = el('a'); a.href = URL.createObjectURL(blob); a.download = name; a.click(); }
+
+// ---- convert and organize ----
+function cards(panel, list){
+  for (const [tool, label, accept] of list){
+    const b = el('button', 'card', $('#'+panel+' .cards'));
+    el('b', '', b).textContent = label; el('span', '', b).textContent = 'Choose ' + (tool === 'merge' || tool === 'img2pdf' ? 'files' : 'a file');
+    b.onclick = () => {
+      const password = $('#password').value;
+      if ((tool === 'protect' || tool === 'unlock') && !password) return toast('Type the password first.');
+      const input = $('#toolfiles'); input.accept = accept; input.multiple = tool === 'merge' || tool === 'img2pdf';
+      input.onchange = () => runTool(tool, [...input.files], password).finally(() => input.value = '');
+      input.click();
+    };
+  }
+}
+async function runTool(tool, files, password){
+  toast('Working...', true);
+  const form = new FormData(); form.append('tool', tool); form.append('password', password);
+  files.forEach(f => form.append('files', f));
+  const res = await fetch('/run', {method:'POST', body:form});
+  if (!res.ok) return toast(await res.text());
+  download(await res.blob(), res.headers.get('Content-Disposition').split('filename=')[1].replace(/"/g, ''));
+  toast('Done. Check your Downloads folder.');
+}
+cards('convert', CONVERT); cards('organize', ORGANIZE);
+addEventListener('beforeunload', e => { if (dirty) e.preventDefault(); });
+show('edit');
+</script>

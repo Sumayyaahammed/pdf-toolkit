@@ -1,0 +1,6 @@
+flask
+pymupdf
+pdf2docx
+pdfplumber
+openpyxl
+pillow
