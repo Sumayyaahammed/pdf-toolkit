@@ -5,3 +5,7 @@ __pycache__/
 *.xlsx
 *.jpg
 *.png
+
+build/
+dist/
+*.spec

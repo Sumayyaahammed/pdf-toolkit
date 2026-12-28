@@ -296,7 +296,7 @@ def ocr(src, out, language="eng"):     # scanned pages become searchable
         raise RuntimeError("Tesseract OCR is not installed.")
     if language not in ("eng", "ara", "hin", "mal"):
         raise RuntimeError("Unknown OCR language.")
-    with pymupdf.open(src) as doc, TemporaryDirectory() as tmp:
+    with pymupdf.open(src) as doc, TemporaryDirectory(ignore_cleanup_errors=True) as tmp:
         result = pymupdf.open()
         for i, page in enumerate(doc):
             if page.rotation:
@@ -312,7 +312,9 @@ def ocr(src, out, language="eng"):     # scanned pages become searchable
                                   capture_output=True)
             if done.returncode:
                 raise RuntimeError(f"OCR failed. Is the '{language}' language installed?")
-            with pymupdf.open(f"{base}.pdf") as words:   # invisible text layer
+            # Read it into memory: opened by name, Windows keeps the file locked.
+            data = Path(f"{base}.pdf").read_bytes()
+            with pymupdf.open(stream=data, filetype="pdf") as words:   # invisible text
                 result[-1].show_pdf_page(result[-1].rect, words, 0)
         result.save(out, garbage=3, deflate=True)
 
@@ -372,6 +374,7 @@ def pdf_to_ppt(src, out):
 
 def office_to_pdf(src, out):           # Word / Excel / PowerPoint, needs LibreOffice
     out = Path(out)
-    subprocess.run(["soffice", "--headless", "--convert-to", "pdf",
+    program = shutil.which("soffice") or r"C:\Program Files\LibreOffice\program\soffice.exe"
+    subprocess.run([program, "--headless", "--convert-to", "pdf",
                     "--outdir", str(out.parent), str(src)], check=True)
     (out.parent / (Path(src).stem + ".pdf")).replace(out)
