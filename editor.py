@@ -1,5 +1,6 @@
 """Visual PDF editor: open a PDF, edit on the page, save."""
 import base64
+import html
 import json
 import os
 import re
@@ -10,6 +11,8 @@ from pathlib import Path
 import pymupdf
 from fontTools.ttLib import TTCollection, TTFont
 from flask import Blueprint, jsonify, request, send_file
+
+from translate import LANGUAGES, ask_gemini, saved_key, translate_all
 
 bp = Blueprint("editor", __name__)
 ZOOM = 2.5                                  # screen pixels per PDF point
@@ -285,6 +288,13 @@ def write(page, origin, text, size, color=0, family="sans", style=0, runs=None, 
         page.draw_circle((x + size * 0.23, y - size * 0.3), size * 0.17, color=None,
                          fill=pymupdf.sRGB_to_pdf(color))
         return size * 0.46
+    # Malayalam, Hindi, Arabic and so on need their letters joined, which only the HTML writer does
+    for run in runs:
+        bold = run.get("b", bool(style & 1))
+        italic = run.get("i", bool(style & 2))
+        font = font_for(run.get("f", family), bold + 2 * italic)
+        if any(0x590 <= ord(c) <= 0x109F or not font.has_glyph(ord(c)) for c in run["t"]):
+            return write_shaped(page, origin, text, size, color, style, shade)
     parts = []
     for run in runs:
         bold = run.get("b", bool(style & 1))
@@ -317,6 +327,19 @@ def write(page, origin, text, size, color=0, family="sans", style=0, runs=None, 
         writer.write_text(page)
         x += font.text_length(part, fontsize=z * shrink) + (extra if part == " " else 0)
     return total
+
+
+def write_shaped(page, origin, text, size, color, style, shade):
+    """One line in any script. It is shrunk if it would run off the page."""
+    x, y = origin
+    box = pymupdf.Rect(x, y - size * 1.02, page.rect.width - 4, y + size * 0.75)
+    css = ("* {{margin:0;padding:0;font-family:sans-serif;font-size:{}px;line-height:1.15;"
+           "color:#{:06x};font-weight:{};font-style:{}}}").format(
+        size, color, "bold" if style & 1 else "normal", "italic" if style & 2 else "normal")
+    if shade is not None:
+        page.draw_rect((x, y - size * 0.9, min(box.x1, x + len(text) * size * 0.55), y + size * 0.3),
+                       color=None, fill=pymupdf.sRGB_to_pdf(shade))
+    page.insert_htmlbox(box, "<p>" + html.escape(text) + "</p>", css=css)
 
 
 def watermark(page, text, rgb):
@@ -457,6 +480,21 @@ def apply(doc, ops):
     if not ops["order"]:
         raise EditError("A PDF needs at least one page.")
     doc.select(ops["order"])
+
+
+@bp.post("/editor/translate")
+def translate_selection():
+    data = request.get_json()
+    texts, language = data.get("texts") or [], data.get("language")
+    key = saved_key() or str(data.get("key", "")).strip()
+    if language not in LANGUAGES or not texts:
+        return "Select some text and a language first.", 400
+    if not key:
+        return "Type your Gemini API key first.", 400
+    try:
+        return jsonify(texts=translate_all(texts, language, key, ask_gemini))
+    except RuntimeError as e:
+        return str(e), 400
 
 
 @bp.post("/editor/save")

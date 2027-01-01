@@ -43,6 +43,10 @@
   .card:hover{border-color:var(--brand);box-shadow:0 6px 18px #1e1b4b14;transform:translateY(-1px)}
   .card i{display:grid;place-items:center;width:44px;height:44px;flex:none;border-radius:10px}
   .card b{display:block;font-size:15px} .card small{display:block;margin-top:2px;color:#6b7280;font-size:12.5px}
+  #ai{max-width:520px;margin:0 auto 40px;padding:22px;background:#fff;border:1px solid var(--line);border-radius:14px;display:flex;flex-direction:column;gap:12px}
+  #ai h3{margin:0;text-align:center} #ai label:not([hidden]){display:flex;justify-content:space-between;align-items:center;gap:12px}
+  #ai select,#ai input{width:290px;padding:7px} #ai small{color:#6b7280;line-height:1.4}
+  #aidialog{padding:0;border:0;border-radius:14px} #aidialog #ai{margin:0;width:min(520px,90vw);box-sizing:border-box}
   .panel h2{text-align:center;margin:30px 0 0}
   .panel p{text-align:center}
   #pages{padding:20px}
@@ -138,7 +142,8 @@
     </div>
     <div id="pages" class="mode-pointer" hidden></div>
     <div id="convert" class="panel" hidden><h2>Convert</h2>
-      <p><label>OCR language <select id="lang"><option value="eng">English</option><option value="ara">Arabic</option><option value="hin">Hindi</option><option value="mal">Malayalam</option></select></label></p><div class="cards"></div></div>
+      <p><label>OCR language <select id="lang"><option value="eng">English</option><option value="ara">Arabic</option><option value="hin">Hindi</option><option value="mal">Malayalam</option></select></label></p><div class="cards"></div>
+</div>
     <div id="organize" class="panel" hidden><h2>Organize and protect</h2>
       <p><input type="password" id="password" placeholder="Password (for protect / unlock)" style="padding:8px;width:280px"></p>
       <div class="cards"></div>
@@ -151,6 +156,18 @@
 <input type="file" id="open" accept=".pdf">
 <input type="file" id="pic" accept="image/png,image/jpeg">
 <input type="file" id="toolfiles">
+<dialog id="aidialog">
+      <div id="ai">
+        <h3>AI Translate PDF</h3>
+        <label>Translate into <select id="target"></select></label>
+        <label id="keyrow">Gemini API key <input type="password" id="key" placeholder="Paste your key here" autocomplete="off"></label>
+        <button class="primary" id="translatesel">Translate selected text</button>
+        <button class="primary" id="translate">Translate this PDF</button>
+        <button id="aicancel">Cancel</button>
+        <small>The text of your PDF is sent to Google to be translated. Do not use it for private or company-confidential files unless the owner of this app has turned on Google billing.</small>
+      </div>
+</dialog>
+
 <dialog id="sign">
   <b>Draw your signature</b><canvas width="400" height="150"></canvas>
   <button id="signok">Use it</button> <button id="signclear">Clear</button> <button id="signupload">Upload image</button> <button id="signcancel">Cancel</button>
@@ -172,7 +189,7 @@ const ICONS = {
   redact:'M5 5h14v14H5zM8 9h8M8 12h8M8 15h8', highlight:'M4 20h9M7 14l8-9 4 4-8 8H8z', underline:'M7 4v7a5 5 0 0010 0V4M5 20h14',
   strikeout:'M16 6c-2-3-9-2-8 2M8 17c2 3 9 2 8-3M4 12h16', stamp:'M9 4h6l-1 8h4v4H6v-4h4zM5 20h14', image:'M4 5h16v14H4zM4 16l5-5 5 5 2-2 4 4M15 9h.1',
   rect:'M5 5h14v14H5z', draw:'M4 20l1-4L16 5l3 3L8 19zM14 7l3 3', erase:'M8 19l-4-4 10-10 6 6-8 8zM8 19h12', find:'M10 4a6 6 0 100 12 6 6 0 000-12zM15 15l5 5',
-  comment:'M4 5h16v11H11l-5 4v-4H4z', undo:'M9 6L4 11l5 5M4 11h10a6 6 0 010 12', redo:'M15 6l5 5-5 5M20 11H10a6 6 0 000 12', background:'M4 4h16v16H4zM4 12l8-8M4 20L20 4M12 20l8-8', trash:'M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13M10 11v5M14 11v5', convert:'M5 9a7 7 0 0112-3l2 2M19 4v4h-4M19 15a7 7 0 01-12 3l-2-2M5 20v-4h4',
+  comment:'M4 5h16v11H11l-5 4v-4H4z', translate:'M4 5h8M8 3v2M11 5c-1 5-4 8-7 9M6 9c1 2 3 4 5 5M12 21l4-10 4 10M13.5 18h5', undo:'M9 6L4 11l5 5M4 11h10a6 6 0 010 12', redo:'M15 6l5 5-5 5M20 11H10a6 6 0 000 12', background:'M4 4h16v16H4zM4 12l8-8M4 20L20 4M12 20l8-8', trash:'M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13M10 11v5M14 11v5', convert:'M5 9a7 7 0 0112-3l2 2M19 4v4h-4M19 15a7 7 0 01-12 3l-2-2M5 20v-4h4',
   organize:'M4 4h6v6H4zM14 4h6v6h-6zM4 14h6v6H4zM14 14h6v6h-6z', sign:'M3 17c4-12 7-12 6-4s4 4 6 0 1 6 6 2M3 21h18'
 };
 const TOOLS = [['pointer','Pointer','Drag a box or Ctrl+click to select several'],['edit','Edit Text','Click to type, or drag across lines to select them'],['text','Add Text','Click the page'],
@@ -225,6 +242,7 @@ for (const [id, label] of [['edit','Edit'],['convert','Convert'],['organize','Or
   b.dataset.view = id;
 }
 TOOLS.forEach(([id, label]) => button($('#ribbon'), 'tool', id, label, () => setMode(id)).dataset.mode = id);
+button($('#ribbon'), 'tool', 'translate', 'Translate', () => openTranslate()).title = 'Translate selected text or the whole PDF';
 button($('#ribbon'), 'tool', 'trash', 'Delete', () => selected ? remove() : toast('First click the text, image or item to delete.')).title = 'Delete key';
 button($('#ribbon'), 'tool', 'background', 'Background', () => openBackground()).title = 'Remove or change an image background';
 function setMode(m){
@@ -1544,7 +1562,7 @@ $('#bgapply').onclick = () => {
 };
 
 // ---- save ----
-$('#save').onclick = async () => {
+async function buildPdf(){                   // the open PDF with your changes, or null
   document.activeElement.blur();
   const ops = {order: state.order, pages:{}};
   for (const n of state.order){
@@ -1559,12 +1577,17 @@ $('#save').onclick = async () => {
       marks: Object.keys(s.marks).map(k => ({line:+k.split(':')[0], style:k.split(':')[1]}))
     };
   }
-  toast('Saving...', true);
   const form = new FormData();
   form.append('pdf', file); form.append('ops', new Blob([JSON.stringify(ops)]), 'ops.json');
   const res = await fetch('/editor/save', {method:'POST', body:form});
-  if (!res.ok) return toast(res.status === 400 ? await res.text() : 'Save failed. See the terminal.');
-  download(await res.blob(), file.name.replace(/\.pdf$/i, '') + '-edited.pdf');
+  if (!res.ok){ toast(res.status === 400 ? await res.text() : 'Could not build the PDF. See the terminal.'); return null; }
+  return res.blob();
+}
+$('#save').onclick = async () => {
+  toast('Saving...', true);
+  const blob = await buildPdf();
+  if (!blob) return;
+  download(blob, file.name.replace(/\.pdf$/i, '') + '-edited.pdf');
   dirty = false; toast('Saved to your Downloads folder.');
 };
 function download(blob, name){ const a = el('a'); a.href = URL.createObjectURL(blob); a.download = name; a.click(); }
@@ -1596,6 +1619,7 @@ function cards(parent, list, colour, icon){
 async function runTool(tool, files, password){
   toast('Working...', true);
   const form = new FormData(); form.append('tool', tool); form.append('password', password); form.append('lang', $('#lang').value);
+  form.append('language', $('#target').value); form.append('key', $('#key').value.trim());
   files.forEach(f => form.append('files', f));
   const res = await fetch('/run', {method:'POST', body:form});
   if (!res.ok) return toast(await res.text());
@@ -1603,6 +1627,84 @@ async function runTool(tool, files, password){
   toast('Done. Check your Downloads folder.');
 }
 cards($('#convert .cards'), CONVERT, '#0d9488', 'convert'); cards($('#organize .cards'), ORGANIZE, '#db2777', 'organize');
+for (const name of ['English','Arabic','Hindi','Malayalam','Urdu','Tamil','French','Spanish','German','Chinese','Russian','Bengali'])
+  $('#target').add(new Option(name, name));
+try { $('#key').value = localStorage.getItem('geminiKey') || ''; } catch {}      // remembered on this browser only
+$('#key').onchange = () => { try { localStorage.setItem('geminiKey', $('#key').value.trim()); } catch {} };
+$('#aicancel').onclick = () => $('#aidialog').close();
+
+// ---- translate only what is selected ----
+let toTranslate = [];
+function openTranslate(){
+  const part = picked();
+  const list = group.length > 1 ? group : part ? [part] : selected ? [selected] : [];
+  toTranslate = list.filter(i => i.line !== undefined || state.pages[i.n].added[i.k]?.type === 'text').map(i => ({...i}));
+  $('#translatesel').hidden = !toTranslate.length;
+  $('#aidialog').showModal();
+}
+$('#translatesel').onclick = async () => {
+  const language = $('#target').value, key = $('#key').value.trim();
+  $('#aidialog').close();
+  document.activeElement.blur();
+  const targets = toTranslate.map(i => {
+    const text = textOf(i), from = i.from ?? 0, to = i.to ?? text.length;
+    return {...i, text, from, to, part:text.slice(from, to)};
+  }).filter(i => i.part.trim())
+    .sort((a, b) => a.n - b.n || (a.line ?? 1e9) - (b.line ?? 1e9));
+  if (!targets.length) return toast('Select some text first.');
+  toast('Translating...', true);
+  document.body.inert = true;
+  try {
+    // lines picked together are sent as one statement, so the meaning stays whole
+    const statement = targets.map(i => i.part.trim()).join(' ');
+    const res = await fetch('/editor/translate', {method:'POST', headers:{'Content-Type':'application/json'},
+      body:JSON.stringify({texts:[statement], language, key})});
+    if (!res.ok) return toast(await res.text());
+    const words = (await res.json()).texts[0].trim().split(/\s+/);
+    // share the words over the same lines, in proportion to how long each was
+    let left = targets.reduce((sum, i) => sum + i.part.length, 0);
+    change(() => targets.forEach((i, k) => {
+      let take = k === targets.length - 1 ? words.length : Math.round(words.length * i.part.length / left);
+      left -= i.part.length;
+      const value = i.text.slice(0, i.from) + words.splice(0, take).join(' ') + i.text.slice(i.to);
+      if (i.line !== undefined) state.pages[i.n].text[i.line] = value;
+      else state.pages[i.n].added[i.k].value = value;
+    }));
+    toast('Translated. Press Undo to get the old text back.');
+  } catch {
+    toast('Translation failed. Check that the program is still running.');
+  } finally {
+    document.body.inert = false;
+  }
+};
+$('#translate').onclick = async () => {
+  const language = $('#target').value, key = $('#key').value.trim();
+  $('#aidialog').close();
+  toast('Translating... please wait and do not edit.', true);
+  document.body.inert = true;                // stops edits that would be lost
+  try {
+    const edited = await buildPdf();
+    if (!edited) return;
+    const form = new FormData();
+    form.append('tool', 'translate'); form.append('language', language); form.append('key', key);
+    form.append('files', edited, file.name);
+    const res = await fetch('/run', {method:'POST', body:form});
+    if (!res.ok) return toast(await res.text());
+    const name = file.name.replace(/\.pdf$/i, '') + '-' + language + '.pdf';
+    const translated = new File([await res.blob()], name, {type:'application/pdf'});
+    const wasDirty = dirty; dirty = false;   // your changes are already inside the new file
+    await openPdf(translated);
+    if (file !== translated){ dirty = wasDirty; return; }
+    dirty = true;
+    toast('Translated into ' + language + '. Press SAVE PDF to keep it.');
+  } catch {
+    toast('Translation failed. Check that the program is still running.');
+  } finally {
+    document.body.inert = false;
+  }
+};
+// when the owner has set the key in the program, users are not asked for it
+fetch('/translate/ready').then(r => r.json()).then(a => $('#keyrow').hidden = a.ready);
 addEventListener('beforeunload', e => { if (dirty) e.preventDefault(); });
 show('edit');
 </script>

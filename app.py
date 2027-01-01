@@ -8,6 +8,7 @@ from zipfile import ZipFile
 from flask import Flask, request, send_file
 
 import pdf_tools as t
+from translate import saved_key, translate_pdf
 from editor import bp
 
 app = Flask(__name__)
@@ -50,7 +51,14 @@ TOOLS = {
     "office2pdf": (lambda f, o, p: t.office_to_pdf(f[0], o), "converted.pdf"),
     "pdf2ppt":    (lambda f, o, p: t.pdf_to_ppt(f[0], o), "converted.pptx"),
     "ocr":        (lambda f, o, p: t.ocr(f[0], o, request.form.get("lang", "eng")), "searchable.pdf"),
+    "translate":  (lambda f, o, p: translate_pdf(f[0], o, request.form.get("language", ""),
+                                                 request.form.get("key", "")), "translated.pdf"),
 }
+
+
+@app.get("/translate/ready")
+def translate_ready():
+    return {"ready": bool(saved_key())}      # says yes or no, never the key itself
 
 
 @app.post("/run")
@@ -69,7 +77,7 @@ def run():
         except Exception as e:
             app.logger.exception("Tool failed")
             reason = str(e) if type(e) is RuntimeError else type(e).__name__
-            return f"Failed: {reason}. See the terminal for details.", 400
+            return f"Failed: {reason.rstrip('.')}. See the terminal for details.", 400
     return send_file(data, as_attachment=True, download_name=name)
 
 
