@@ -21,6 +21,10 @@
   svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
   #options{display:flex;justify-content:center;gap:14px;align-items:center;padding:4px;border-bottom:1px solid var(--line);font-size:13px}
   main{flex:1;display:flex;min-height:0}
+  #status[hidden]{display:none}
+  .logo:has(+ #back:not([hidden])){margin-right:0}
+  #back{margin-left:12px;margin-right:auto;padding:6px 14px;border:1px solid #d1d5db;border-radius:8px;background:#fff;cursor:pointer}
+  #resume{padding:8px 16px;border:1px solid #d1d5db;border-radius:8px;background:#fff;cursor:pointer}
   #status{display:flex;gap:24px;padding:3px 16px;border-top:1px solid #e5e7eb;font-size:12px;color:#6b7280}
   nav{width:100px;padding:10px 8px;border-right:1px solid var(--line);display:flex;flex-direction:column;gap:8px}
   nav .tool{padding:14px 4px}
@@ -33,9 +37,12 @@
   #home li{margin:10px 0;color:var(--brand);font-size:17px}
   #drop{width:440px;padding:60px 30px;text-align:center;border:2px dashed var(--brand);border-radius:28px;box-shadow:0 10px 50px #4f46e522}
   #drop.over{background:#eef2ff}
-  .cards{display:grid;grid-template-columns:repeat(auto-fill,minmax(210px,1fr));gap:16px;padding:30px;max-width:960px;margin:auto}
-  .card{background:#fff;border:1px solid var(--line);border-radius:14px;padding:22px;text-align:left}
-  .card:hover{border-color:var(--brand);box-shadow:0 6px 20px #4f46e522} .card b{display:block;font-size:16px;margin-bottom:6px}
+  .cards{display:grid;grid-template-columns:repeat(auto-fill,minmax(240px,1fr));gap:14px}
+  .cards{padding:30px;max-width:960px;margin:auto}
+  .card{display:flex;gap:14px;align-items:center;background:#fff;border:1px solid var(--line);border-radius:12px;padding:16px;text-align:left;transition:.15s}
+  .card:hover{border-color:var(--brand);box-shadow:0 6px 18px #1e1b4b14;transform:translateY(-1px)}
+  .card i{display:grid;place-items:center;width:44px;height:44px;flex:none;border-radius:10px}
+  .card b{display:block;font-size:15px} .card small{display:block;margin-top:2px;color:#6b7280;font-size:12.5px}
   .panel h2{text-align:center;margin:30px 0 0}
   .panel p{text-align:center}
   #pages{padding:20px}
@@ -81,6 +88,7 @@
 
 <header>
   <div class="logo" id="logo"><b>✓</b>PDF Toolkit</div>
+  <button id="back" title="Back to the home screen" hidden>← Home</button>
   <button class="icon" id="undo" title="Undo" disabled>↶</button>
   <button class="icon" id="redo" title="Redo" disabled>↷</button>
   <button class="icon" id="zoomout" title="Zoom out">−</button>
@@ -109,10 +117,6 @@
   <button id="sort" title="Sort A to Z">A↓Z</button>
   <button id="shade" title="Shading">Shading</button><input type="color" id="shadecolor" value="#fde68a" title="Shading colour">
   <button id="border" title="Box border">Border</button>
-  <span>Text:</span>
-  <button data-mark="underline" title="Underline (Ctrl+U)"><u>U</u></button><button data-mark="strikeout" title="Strikethrough"><s>S</s></button>
-  <button data-mark="highlight" title="Highlight" style="background:#fff3a0">✎</button>
-  <button id="grow" title="Bigger">A▲</button><button id="shrink" title="Smaller">A▼</button>
   <select id="case" title="Change case"><option value="">Aa</option><option value="upper">UPPERCASE</option><option value="lower">lowercase</option><option value="title">Capitalise Each Word</option></select>
   <button id="clear" title="Clear formatting">Clear format</button>
   <button id="dup" title="Ctrl+D">⧉ Duplicate</button>
@@ -129,6 +133,7 @@
       <div id="drop">
         <h2>Upload your file</h2><p>Drop a PDF file here</p><p>or</p>
         <button class="primary" id="pick">UPLOAD PDF TO EDIT</button>
+        <p><button id="resume" hidden></button></p>
       </div>
     </div>
     <div id="pages" class="mode-pointer" hidden></div>
@@ -171,11 +176,11 @@ const ICONS = {
   organize:'M4 4h6v6H4zM14 4h6v6h-6zM4 14h6v6H4zM14 14h6v6h-6z', sign:'M3 17c4-12 7-12 6-4s4 4 6 0 1 6 6 2M3 21h18'
 };
 const TOOLS = [['pointer','Pointer','Drag a box or Ctrl+click to select several'],['edit','Edit Text','Click to type, or drag across lines to select them'],['text','Add Text','Click the page'],
-  ['redact','Redact','Drag a box: content is permanently removed on save'],['highlight','Highlight','Click a line'],['underline','Underline','Click a line'],
-  ['strikeout','Strikeout','Click a line'],['stamp','Stamp','Click the page'],['image','Add Images','Choose a picture, then click the page'],
+  ['redact','Redact','Drag a box: content is permanently removed on save'],['highlight','Highlight','Select text first, or click a line'],['underline','Underline','Select text first, or click a line'],
+  ['strikeout','Strikeout','Select text first, or click a line'],['stamp','Stamp','Click the page'],['image','Add Images','Choose a picture, then click the page'],
   ['rect','Shapes','Drag to draw a box'],['draw','Drawing','Drag to draw'],['erase','Eraser','Drag a box to erase content'],['comment','Comment','Click the page'],['find','Find & Replace','']];
 const CONVERT = [['pdf2word','PDF to Word','.pdf'],['pdf2excel','PDF to Excel','.pdf'],['pdf2jpg','PDF to JPG','.pdf'],
-  ['office2pdf','Word to PDF','.doc,.docx'],['office2pdf','Excel to PDF','.xls,.xlsx'],['img2pdf','JPG to PDF','.jpg,.jpeg'],['img2pdf','PNG to PDF','.png'],
+  ['office2pdf','Word to PDF','.doc,.docx'],['office2pdf','Excel to PDF','.xls,.xlsx'],['img2pdf','Image to PDF','.jpg,.jpeg,.png'],
   ['pdf2ppt','PDF to PowerPoint','.pdf'],['office2pdf','PowerPoint to PDF','.ppt,.pptx'],['ocr','OCR PDF (scanned)','.pdf']];
 const ORGANIZE = [['merge','Merge PDFs','.pdf'],['split','Split pages','.pdf'],['compress','Compress PDF','.pdf'],['protect','Password protect','.pdf'],['unlock','Unlock PDF','.pdf']];
 
@@ -195,11 +200,17 @@ function change(fn){ past.push(snap()); future = []; selected = null; group = []
 function travel(from, to){ if (!from.length) return; to.push(snap()); state = JSON.parse(from.pop()); dirty = true; selected = null; render(); }
 $('#undo').onclick = () => travel(past, future);
 $('#redo').onclick = () => travel(future, past);
+document.addEventListener('input', e => { if (e.target.isContentEditable) $('#undo').disabled = false; });   // undo works while still typing
 
 // ---- layout ----
 function show(name){
   const editing = name === 'edit' && doc;
-  $('#home').hidden = !(name === 'edit' && !doc);
+  $('#home').hidden = !(name === 'home' || (name === 'edit' && !doc));
+  const dashboard = !$('#home').hidden;
+  $('#back').hidden = dashboard;
+  $('#resume').hidden = !doc;
+  if (doc) $('#resume').textContent = '← Continue editing ' + file.name;
+  $('#status').hidden = !editing;
   $('#pages').hidden = !editing;
   for (const id of ['convert','organize']) $('#'+id).hidden = name !== id;
   for (const id of ['ribbon','options','extra','thumbs','save']) $('#'+id).hidden = !editing;
@@ -214,8 +225,6 @@ for (const [id, label] of [['edit','Edit'],['convert','Convert'],['organize','Or
   b.dataset.view = id;
 }
 TOOLS.forEach(([id, label]) => button($('#ribbon'), 'tool', id, label, () => setMode(id)).dataset.mode = id);
-button($('#ribbon'), 'tool', 'undo', 'Undo', () => travel(past, future)).title = 'Ctrl+Z';
-button($('#ribbon'), 'tool', 'redo', 'Redo', () => travel(future, past)).title = 'Ctrl+Y';
 button($('#ribbon'), 'tool', 'trash', 'Delete', () => selected ? remove() : toast('First click the text, image or item to delete.')).title = 'Delete key';
 button($('#ribbon'), 'tool', 'background', 'Background', () => openBackground()).title = 'Remove or change an image background';
 function setMode(m){
@@ -226,7 +235,12 @@ function setMode(m){
   document.querySelectorAll('.line').forEach(l => l.contentEditable = m === 'edit');
   if (m === 'image') $('#pic').click();
 }
-$('#logo').onclick = () => show('edit');
+function goHome(){                           // your work stays open; nothing is lost
+  if (doc){ document.activeElement.blur(); setGroup([]); selected = null; }
+  show('home'); $('#hint').textContent = '';
+}
+$('#logo').onclick = $('#back').onclick = goHome;
+$('#resume').onclick = () => show('edit');
 $('#full').onclick = () => document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen();
 $('#zoomin').onclick = () => { zoom = Math.min(2, zoom + .25); if (doc) render(); };
 $('#zoomout').onclick = () => { zoom = Math.max(.5, zoom - .25); if (doc) render(); };
@@ -238,12 +252,14 @@ $('#drop').ondragover = e => { e.preventDefault(); $('#drop').classList.add('ove
 $('#drop').ondragleave = () => $('#drop').classList.remove('over');
 $('#drop').ondrop = e => { e.preventDefault(); $('#drop').classList.remove('over'); openPdf(e.dataTransfer.files[0]); };
 async function openPdf(f){
+  if (dirty && !confirm('Discard unsaved changes?')) return;
   toast('Opening...', true);
   const form = new FormData(); form.append('pdf', f);
   const res = await fetch('/editor/open', {method:'POST', body:form});
   if (!res.ok) return toast(await res.text());
   doc = await res.json(); file = f; past = []; future = []; dirty = false; selected = null;
   state = {order: doc.pages.map((_, i) => i), pages: doc.pages.map(() => ({rotate:0, text:{}, style:{}, marks:{}, images:{}, rules:{}, added:[]}))};
+  await loadFonts([...new Set(doc.pages.flatMap(p => p.lines.map(l => l.family)))]);
   show('edit');
   // open with the page fitted to the window, as Word and Acrobat do
   zoom = Math.max(.5, Math.min(1.5, Math.floor(($('#pages').clientWidth - 60) / doc.pages[0].width * 20) / 20));
@@ -252,8 +268,8 @@ async function openPdf(f){
   if (!doc.pages.some(p => p.lines.length)) toast('No editable text. This may be a scanned PDF.');
 }
 // a "new file" button appears on the editor through the logo row
-const openAnother = el('button', 'icon'); openAnother.textContent = '📂'; openAnother.title = 'Open another PDF';
-openAnother.onclick = () => (!dirty || confirm('Discard unsaved changes?')) && $('#open').click();
+const openAnother = el('button', 'icon'); openAnother.id = 'another'; openAnother.textContent = '📂'; openAnother.title = 'Open another PDF';
+openAnother.onclick = () => $('#open').click();
 $('#undo').before(openAnother);
 
 // ---- drawing the pages ----
@@ -376,7 +392,6 @@ function drawRule(page, n, r, i){            // a ruled line: drag it, stretch i
     document.querySelectorAll('.sel').forEach(x => x.classList.remove('sel'));
     d.classList.add('sel'); selected = {n, rule:i}; group = [];
     $('#hint').textContent = 'Line selected ';
-    const button = el('button', '', $('#hint')); button.textContent = '| Delete'; button.onclick = remove;
     const stretch = e.target === end, sx = e.clientX, sy = e.clientY;
     let dx = 0, dy = 0;
     d.setPointerCapture(e.pointerId);
@@ -450,12 +465,12 @@ function select(e, info){
   document.querySelectorAll('.sel').forEach(x => x.classList.remove('sel'));
   e.classList.add('sel'); selected = info; group = [info]; paintPick([]);
   showLook(info);
-  if ('image' in info) $('#hint').innerHTML = 'Image selected: <button id="rep">Replace</button> | <button id="rm">Delete</button>';
-  else $('#hint').innerHTML = ('line' in info ? 'Text line selected: ' : 'Selected: ') + '<button id="rm">Delete</button>';
-  $('#rm').onclick = remove;
-  if ($('#rep')) $('#rep').onclick = () => { pending = {replace: info}; $('#pic').click(); };
+  $('#hint').textContent = 'image' in info ? 'Image selected ' : 'line' in info ? 'Text line selected' : 'Selected';
+  if ('image' in info){
+    const b = el('button', '', $('#hint')); b.textContent = '| Replace'; b.id = 'rep';
+    b.onclick = () => { pending = {replace: info}; $('#pic').click(); };
+  }
   if ('image' in info || e.classList.contains('image')){
-    const b = el('button', '', $('#hint')); b.textContent = '| Remove / change background'; b.onclick = openBackground;
     const sharp = el('button', '', $('#hint')); sharp.textContent = '| Sharpen (black)'; sharp.onclick = sharpenSelected;
   }
 }
@@ -634,10 +649,17 @@ $('#signupload').onclick = () => { $('#sign').close(); setMode('image'); };
 const CSS = {sans:'Arial,sans-serif', serif:'"Times New Roman",serif', mono:'"Courier New",monospace'};
 fetch('/editor/fonts').then(r => r.json()).then(list => {
   $('#family').innerHTML = '';
+  let faces = '';
   for (const [id, label] of list){
     const o = el('option', '', $('#family')); o.value = id; o.textContent = label;
-    CSS[id] = CSS[id] || `"${label}",sans-serif`;
+    o.style.fontFamily = `"${label}"`;           // shown in its own letters, as in Word
+    if (CSS[id]) continue;
+    CSS[id] = `"f_${id}","${label}",sans-serif`;
+    // the very file the PDF will be saved with, fetched only when it is used
+    for (let s = 0; s < 4; s++) faces += `@font-face{font-family:"f_${id}";src:url(/editor/font/${id}/${s});`
+      + `font-weight:${s & 1 ? 'bold' : 'normal'};font-style:${s & 2 ? 'italic' : 'normal'}}\n`;
   }
+  el('style', '', document.head).textContent = faces;
 });
 function lineLook(n, i){                     // the PDF's own style, plus your changes
   const l = doc.pages[n].lines[i];
@@ -785,7 +807,6 @@ function setGroup(list){
   $('#hint').textContent = '';
   if (!list.length) return;
   $('#hint').textContent = list.length + ' selected ';
-  const b = el('button', '', $('#hint')); b.textContent = '| Delete'; b.onclick = remove;
   showLook(selected);
 }
 function removeGroup(){
@@ -1042,41 +1063,18 @@ $('#border').onclick = () => onSelection(isLine, targets => {
     state.pages[n].added.push({type:'rect', color:'#000000', x, y, w:Math.max(...boxes.map(b => b[2])) + 3 - x, h:Math.max(...boxes.map(b => b[3])) + 2 - y});
   }
 });
-document.querySelectorAll('[data-mark]').forEach(button => button.onclick = () => onSelection(isLine, targets => {
-  const style = button.dataset.mark, off = targets.every(x => state.pages[x.n].marks[x.line+':'+style]);
-  targets.forEach(x => { if (off) delete state.pages[x.n].marks[x.line+':'+style]; else state.pages[x.n].marks[x.line+':'+style] = 1; });
-}));
-function resize(by){
-  const list = chosen(), targets = list.filter(textLook);
-  if (!targets.length) return toast('First click or drag across the text.');
-  document.activeElement.blur();
-  change(() => targets.forEach(info => {
-    const size = Math.max(4, Math.round((textLook(info).size + by) * 2) / 2);
-    if (partial(info)) setRange(info, info.from, info.to, 'z', size);
-    else if (isLine(info)) restyleLine(info, {size}); else state.pages[info.n].added[info.k].size = size;
-  }));
-  setGroup(list);
+function toggleMark(style){
+  onSelection(isLine, targets => {
+    const off = targets.every(x => state.pages[x.n].marks[x.line+':'+style]);
+    targets.forEach(x => { if (off) delete state.pages[x.n].marks[x.line+':'+style]; else state.pages[x.n].marks[x.line+':'+style] = 1; });
+  });
 }
-$('#grow').onclick = () => resize(1);
-$('#shrink').onclick = () => resize(-1);
-$('#case').onchange = () => {
-  const kind = $('#case').value; $('#case').value = '';
-  const list = chosen(), targets = list.filter(textLook);
-  if (!targets.length) return toast('First click or drag across the text.');
-  const convert = t => kind === 'upper' ? t.toUpperCase() : kind === 'lower' ? t.toLowerCase()
-    : t.toLowerCase().replace(/(^|\s)\S/g, m => m.toUpperCase());
-  document.activeElement.blur();
-  change(() => targets.forEach(info => {
-    const old = textOf(info), from = info.from ?? 0, to = info.to ?? old.length;
-    const text = old.slice(0, from) + convert(old.slice(from, to)) + old.slice(to);
-    const runs = textLook(info).runs;
-    let at = 0;
-    const done = runs && text.length === old.length ? runs.map(r => ({...r, t:text.slice(at, at += r.t.length)})) : undefined;
-    if (isLine(info)){ state.pages[info.n].text[info.line] = text; restyleLine(info, {runs:done}); }
-    else Object.assign(state.pages[info.n].added[info.k], {value:text, runs:done});
-  }));
-  setGroup(list);
-};
+for (const style of ['highlight','underline','strikeout']){
+  const tool = $(`#ribbon [data-mode=${style}]`);
+  tool.onpointerdown = e => e.preventDefault();      // keep the text selected
+  // text already selected: mark it. Nothing selected: then click lines one by one
+  tool.onclick = () => chosen().some(isLine) ? toggleMark(style) : setMode(style);
+}
 $('#clear').onclick = () => onSelection(isLine, targets => targets.forEach(x => {
   delete state.pages[x.n].style[x.line];
   for (const style of ['highlight','underline','strikeout']) delete state.pages[x.n].marks[x.line+':'+style];
@@ -1085,7 +1083,7 @@ addEventListener('keydown', e => {
   if (!doc || !e.ctrlKey) return;
   const where = {l:'left', e:'center', r:'right', j:'justify'}[e.key.toLowerCase()];
   if (where && chosen().length){ e.preventDefault(); align(where); }
-  if (e.key.toLowerCase() === 'u' && chosen().length){ e.preventDefault(); document.querySelector('[data-mark=underline]').click(); }
+  if (e.key.toLowerCase() === 'u' && chosen().length){ e.preventDefault(); toggleMark('underline'); }
 });
 
 // ---- Enter: everything after the cursor moves to a new line ----
@@ -1459,7 +1457,13 @@ function setSize(value){                     // add the PDF's own size to the li
 }
 [6,7,8,9,10,11,12,14,16,18,20,22,24,28,32,36,48,60,72].forEach(setSize);
 setSize(12);
-$('#family').onchange = () => picked() ? styleWords('f', $('#family').value) : wholeLine({family:$('#family').value}, 'f');
+// wait for the font before measuring words with it
+const loadFonts = families => Promise.allSettled(families.filter(f => CSS[f]?.startsWith('"f_'))
+  .flatMap(f => ['', 'bold ', 'italic ', 'italic bold '].map(s => document.fonts.load(`${s}16px "f_${f}"`))));
+$('#family').onchange = async () => {
+  await loadFonts([$('#family').value]);
+  picked() ? styleWords('f', $('#family').value) : wholeLine({family:$('#family').value}, 'f');
+};
 $('#size').onchange = () => picked() ? styleWords('z', +$('#size').value) : wholeLine({size:+$('#size').value}, 'z');
 $('#color').onchange = () => picked() ? styleWords('c', $('#color').value) : wholeLine({color:$('#color').value}, 'c');
 for (const id of ['bold','italic']){
@@ -1566,18 +1570,28 @@ $('#save').onclick = async () => {
 function download(blob, name){ const a = el('a'); a.href = URL.createObjectURL(blob); a.download = name; a.click(); }
 
 // ---- convert and organize ----
-function cards(panel, list){
-  for (const [tool, label, accept] of list){
-    const b = el('button', 'card', $('#'+panel+' .cards'));
-    el('b', '', b).textContent = label; el('span', '', b).textContent = 'Choose ' + (tool === 'merge' || tool === 'img2pdf' ? 'files' : 'a file');
-    b.onclick = () => {
-      const password = $('#password').value;
-      if ((tool === 'protect' || tool === 'unlock') && !password) return toast('Type the password first.');
-      const input = $('#toolfiles'); input.accept = accept; input.multiple = tool === 'merge' || tool === 'img2pdf';
-      input.onchange = () => runTool(tool, [...input.files], password).finally(() => input.value = '');
-      input.click();
-    };
-  }
+const ABOUT = {
+  'PDF to Word':'Editable .docx file', 'PDF to Excel':'Tables into a spreadsheet', 'PDF to PowerPoint':'Pages as slides',
+  'PDF to JPG':'Each page as a picture', 'OCR PDF (scanned)':'Make scanned text searchable', 'Word to PDF':'.doc and .docx',
+  'Excel to PDF':'.xls and .xlsx', 'PowerPoint to PDF':'.ppt and .pptx', 'Image to PDF':'JPG and PNG pictures',
+  'Merge PDFs':'Join several files into one', 'Split pages':'Save pages separately', 'Compress PDF':'Make the file smaller',
+  'Password protect':'Lock a file with a password', 'Unlock PDF':'Remove a known password'
+};
+function tile(parent, colour, icon, label, about, fn){
+  const b = el('button', 'card', parent);
+  b.innerHTML = `<i style="color:${colour};background:${colour}18"><svg viewBox="0 0 24 24"><path d="${ICONS[icon]}"/></svg></i><span><b></b><small></small></span>`;
+  b.querySelector('b').textContent = label; b.querySelector('small').textContent = about; b.onclick = fn;
+}
+function startTool(tool, accept){
+  const password = $('#password').value;
+  if ((tool === 'protect' || tool === 'unlock') && !password){ $('#password').focus(); return toast('Type the password first.'); }
+  const input = $('#toolfiles'); input.accept = accept; input.multiple = tool === 'merge' || tool === 'img2pdf';
+  input.onchange = () => runTool(tool, [...input.files], password).finally(() => input.value = '');
+  input.click();
+}
+function cards(parent, list, colour, icon){
+  for (const [tool, label, accept] of list)
+    tile(parent, colour, icon, label, ABOUT[label], () => startTool(tool, accept));
 }
 async function runTool(tool, files, password){
   toast('Working...', true);
@@ -1588,7 +1602,7 @@ async function runTool(tool, files, password){
   download(await res.blob(), res.headers.get('Content-Disposition').split('filename=')[1].replace(/"/g, ''));
   toast('Done. Check your Downloads folder.');
 }
-cards('convert', CONVERT); cards('organize', ORGANIZE);
+cards($('#convert .cards'), CONVERT, '#0d9488', 'convert'); cards($('#organize .cards'), ORGANIZE, '#db2777', 'organize');
 addEventListener('beforeunload', e => { if (dirty) e.preventDefault(); });
 show('edit');
 </script>

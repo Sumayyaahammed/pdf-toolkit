@@ -3,10 +3,12 @@ import base64
 import json
 import os
 import re
+from functools import lru_cache
 from io import BytesIO
 from pathlib import Path
 
 import pymupdf
+from fontTools.ttLib import TTCollection, TTFont
 from flask import Blueprint, jsonify, request, send_file
 
 bp = Blueprint("editor", __name__)
@@ -17,29 +19,88 @@ FONTS = {"sans": ["helv", "hebo", "heit", "hebi"],
          "mono": ["cour", "cobo", "coit", "cobi"]}
 
 
-# Extra fonts, used when this computer has them: regular, bold, italic, bold italic
+# Every other font installed on this computer
 FONT_DIR = Path(os.environ.get("WINDIR", r"C:\Windows")) / "Fonts"
-WINDOWS = {
-    "calibri": ("Calibri", "calibri.ttf calibrib.ttf calibrii.ttf calibriz.ttf"),
-    "cambria": ("Cambria", "cambria.ttc cambriab.ttf cambriai.ttf cambriaz.ttf"),
-    "verdana": ("Verdana", "verdana.ttf verdanab.ttf verdanai.ttf verdanaz.ttf"),
-    "tahoma":  ("Tahoma", "tahoma.ttf tahomabd.ttf tahoma.ttf tahomabd.ttf"),
-    "georgia": ("Georgia", "georgia.ttf georgiab.ttf georgiai.ttf georgiaz.ttf"),
-    "segoe":   ("Segoe UI", "segoeui.ttf segoeuib.ttf segoeuii.ttf segoeuiz.ttf"),
-}
+SAME_AS_BUILT_IN = {"arial", "timesnewroman", "couriernew"}
 
 
-def extra_fonts():
-    return {key: (label, files.split()) for key, (label, files) in WINDOWS.items()
-            if all((FONT_DIR / f).exists() for f in files.split())}
+def font_dirs():
+    if FONT_DIR.exists():                   # Windows: for everyone, and just for you
+        local = os.environ.get("LOCALAPPDATA")
+        return [FONT_DIR] + ([Path(local) / "Microsoft" / "Windows" / "Fonts"] if local else [])
+    return [Path(p).expanduser() for p in
+            ("/usr/share/fonts", "/usr/local/share/fonts", "~/.fonts", "/Library/Fonts", "/System/Library/Fonts")]
+
+
+def plain(name):
+    return re.sub(r"[\W_]", "", name.lower())
+
+
+@lru_cache(maxsize=1)
+def catalogue():
+    """id -> (name, [regular, bold, italic, bold italic]), each a (file, number inside the file)."""
+    found = {}
+    for folder in font_dirs():
+        if not folder.is_dir():
+            continue
+        for path in sorted(folder.rglob("*")):
+            kind = path.suffix.lower()
+            if kind not in (".ttf", ".otf", ".ttc"):
+                continue
+            try:
+                if kind == ".ttc":
+                    with TTCollection(path, lazy=True) as pack:
+                        faces = [describe(face) for face in pack.fonts]
+                else:
+                    with TTFont(path, lazy=True) as face:
+                        faces = [describe(face)]
+            except Exception:
+                continue                    # a damaged font file is simply not listed
+            for number, (family, style, weight) in enumerate(faces):
+                key = plain(family)
+                if not key or family.startswith((".", "@")) or key in SAME_AS_BUILT_IN:
+                    continue
+                key = "f-" + key if key in FONTS else key
+                styles = found.setdefault(key, (family, {}))[1]
+                wanted = 700 if style & 1 else 400
+                if style not in styles or abs(weight - wanted) < styles[style][0]:
+                    styles[style] = (abs(weight - wanted), str(path), number)
+    result = {}
+    for key, (family, styles) in found.items():
+        files = []
+        for style in range(4):              # a missing style borrows the nearest one
+            best = next(s for s in (style, style & 1, style & 2, 0, 1, 2, 3) if s in styles)
+            files.append(styles[best][1:])
+        result[key] = (family, files)
+    return result
+
+
+def describe(face):
+    names = face["name"]
+    family = names.getDebugName(1) or names.getDebugName(16) or ""
+    os2 = face["OS/2"] if "OS/2" in face else None
+    mac = face["head"].macStyle
+    chosen = os2.fsSelection if os2 else 0
+    bold = bool(chosen & 32 or mac & 1)
+    italic = bool(chosen & 1 or mac & 2)
+    return family.strip(), bold + 2 * italic, os2.usWeightClass if os2 else 400
+
+
+@lru_cache(maxsize=64)
+def font_bytes(path, number):
+    if not path.lower().endswith(".ttc"):
+        return Path(path).read_bytes()
+    out = BytesIO()                         # one font taken out of a collection
+    with TTFont(path, fontNumber=number) as face:
+        face.save(out)
+    return out.getvalue()
 
 
 def font_for(family, style):
     if family in FONTS:
         return pymupdf.Font(FONTS[family][style])
-    extra = extra_fonts()
-    if family in extra:
-        return pymupdf.Font(fontfile=str(FONT_DIR / extra[family][1][style]))
+    if family in catalogue():
+        return pymupdf.Font(fontbuffer=font_bytes(*catalogue()[family][1][style]))
     raise EditError("That font is not available on this computer.")
 
 
@@ -59,9 +120,9 @@ def load(data):
 
 def family_of(name, flags):
     name = name.split("+")[-1].lower().replace(" ", "")
-    for known in extra_fonts():             # Calibri, Verdana ... when this PC has them
-        if known in name:
-            return known
+    known = [key for key in catalogue() if len(key) >= 4 and plain(name).startswith(key)]
+    if known:                               # the PDF's own font is on this computer
+        return max(known, key=len)
     if flags & 8 or "courier" in name or "mono" in name:
         return "mono"
     if any(w in name for w in ("sans", "arial", "helvetica", "calibri", "inter", "roboto", "glyphless")):
@@ -168,7 +229,15 @@ def editor():
 @bp.get("/editor/fonts")
 def fonts():
     listed = [["sans", "Arial"], ["serif", "Times New Roman"], ["mono", "Courier New"]]
-    return jsonify(listed + [[key, label] for key, (label, _) in extra_fonts().items()])
+    others = sorted(catalogue().items(), key=lambda item: item[1][0].lower())
+    return jsonify(listed + [[key, label] for key, (label, _) in others])
+
+
+@bp.get("/editor/font/<key>/<int:style>")
+def font_file(key, style):                  # only fonts from the list above can be asked for
+    if key not in catalogue() or not 0 <= style < 4:
+        return "No such font", 404
+    return send_file(BytesIO(font_bytes(*catalogue()[key][1][style])), mimetype="font/ttf", max_age=86400)
 
 
 @bp.post("/editor/open")
